@@ -1,6 +1,6 @@
 {
   "name": "team-victoris",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "description": "TEAM VICTORIS — сайт клуба дзюдо: Vue 3 + Node.js, админ-панель",
