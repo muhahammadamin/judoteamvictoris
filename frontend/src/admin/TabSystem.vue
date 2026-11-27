@@ -37,6 +37,16 @@ const logout = async () => { await api.logout().catch(() => {}); router.push("/a
 
 <template>
   <div>
+    <section v-if="state.settings?.storage" class="panel">
+      <h2>Хранилище данных</h2>
+      <template v-if="state.settings.storage.cloud">
+        <p v-if="state.settings.storage.ok" class="hint">✅ Подключено облачное хранилище Supabase: тексты, настройки, заявки и фото сохраняются навсегда и не пропадают при перезапуске сервера.</p>
+        <p v-else class="hint" style="color:#ff6b6b">⚠️ Ошибка облачного хранилища: {{ state.settings.storage.error }}. Сервер повторяет попытку каждые 30 секунд; пока ошибка не исчезнет, последние изменения могут пропасть при перезапуске.</p>
+      </template>
+      <p v-else-if="state.settings.storage.ephemeralHost" class="hint" style="color:#ff6b6b">⚠️ Данные хранятся на временном диске Render и стираются при каждом перезапуске сервера. Подключите бесплатное хранилище Supabase (переменные SUPABASE_URL и SUPABASE_SERVICE_KEY), см. README.</p>
+      <p v-else class="hint">Данные хранятся в папке <code>data</code> на сервере.</p>
+    </section>
+
     <section class="panel">
       <h2>Резервная копия</h2>
       <p class="hint">В копию входят тексты, настройки, FAQ и все заявки. Фотографии в неё не входят: они лежат в папке <code>data/uploads</code>, сохраняйте её отдельно. Файл содержит токен Telegram-бота, храните его в тайне.</p>

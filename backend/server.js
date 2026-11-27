@@ -6,6 +6,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import zlib from "node:zlib";
 import { getDb, save, UPLOADS_DIR } from "./store.js";
+import { cloudEnabled, cloudStatus, getObject, putObject, deleteObject } from "./cloud.js";
 import { hashPassword, verifyPassword, signToken, verifyToken } from "./auth.js";
 import { sanitizeContent, sanitizeSeo, sanitizeTelegram, sanitizeTheme, validateApplication, sanitizeApplicationsImport, resolveGroup, ageError, groupLabel } from "./validate.js";
 import { themeCss } from "./theme.js";
@@ -120,8 +121,33 @@ function sniffType(b) {
   return null;
 }
 const removeUpload = (url) => {
-  if (url?.startsWith("/uploads/")) fs.promises.unlink(path.join(UPLOADS_DIR, path.basename(url))).catch(() => {});
+  if (!url?.startsWith("/uploads/")) return;
+  const name = path.basename(url);
+  fs.promises.unlink(path.join(UPLOADS_DIR, name)).catch(() => {});
+  if (cloudEnabled) deleteObject("uploads/" + name).catch(() => {});
 };
+// Сохраняет фото локально и (если подключён Supabase) в облако, чтобы оно пережило перезапуск сервера.
+async function storeUpload(name, buf, type) {
+  await fs.promises.writeFile(path.join(UPLOADS_DIR, name), buf);
+  if (!cloudEnabled) return;
+  try { await putObject("uploads/" + name, buf, type); }
+  catch (e) {
+    console.error("[storage]", e.message);
+    fs.promises.unlink(path.join(UPLOADS_DIR, name)).catch(() => {});
+    throw Object.assign(new Error("Не удалось сохранить фото в облачное хранилище, попробуйте ещё раз"), { status: 502 });
+  }
+}
+// После перезапуска локальная папка пуста: недостающее фото скачивается из облака один раз и кэшируется на диске.
+const missing = new Set();
+async function fetchUpload(name) {
+  const file = path.join(UPLOADS_DIR, name);
+  if (!/^[\w-][\w.-]*$/.test(name)) return path.join(UPLOADS_DIR, "_");
+  if (!cloudEnabled || missing.has(name) || fs.existsSync(file)) return file;
+  const buf = await getObject("uploads/" + name).catch((e) => { console.error("[storage]", e.message); return null; });
+  if (buf) await fs.promises.writeFile(file, buf);
+  else if (missing.size < 1000) missing.add(name);
+  return file;
+}
 
 /* ---------- Настройки для админки (без секретов) ---------- */
 function settingsView(req) {
@@ -141,6 +167,7 @@ function settingsView(req) {
       botRunning: bot.running, botUsername: bot.username, botError: bot.lastError,
       failedCount: failedApplications().length,
     },
+    storage: { cloud: cloudEnabled, ok: cloudStatus.ok, error: cloudStatus.error, lastSync: cloudStatus.lastSync, ephemeralHost: Boolean(process.env.RENDER) },
     seo: db.settings.seo,
     seoMeta: { ...computeMeta(db.content, db.settings.seo), effectiveSiteUrl: base, https: base.startsWith("https://"), fromEnv: Boolean(process.env.SITE_URL) },
   };
@@ -150,6 +177,7 @@ function settingsView(req) {
 async function api(req, res, url) {
   const p = url.pathname, m = req.method;
 
+  if (p === "/api/health") return send(res, 200, { ok: true, storage: cloudEnabled ? (cloudStatus.ok ? "supabase" : "supabase-error") : "local" });
   if (p === "/api/content" && m === "GET") return send(res, 200, db.content, { "Cache-Control": "no-cache" });
 
   if (p === "/api/applications" && m === "POST") {
@@ -301,7 +329,7 @@ async function api(req, res, url) {
         const type = sniffType(buf);
         if (!type) return send(res, 400, { error: "Допустимы JPG, PNG, WebP" });
         const name = `team-${crypto.randomBytes(6).toString("hex")}${IMG_TYPES[type]}`;
-        await fs.promises.writeFile(path.join(UPLOADS_DIR, name), buf);
+        await storeUpload(name, buf, type);
         removeUpload(member.photo);
         member.photo = "/uploads/" + name;
         db.contentUpdatedAt = new Date().toISOString();
@@ -320,7 +348,7 @@ async function api(req, res, url) {
       const type = sniffType(buf);
       if (!type) return send(res, 400, { error: "Допустимы JPG, PNG, WebP" });
       const name = `${kind}-${crypto.randomBytes(6).toString("hex")}${IMG_TYPES[type]}`;
-      await fs.promises.writeFile(path.join(UPLOADS_DIR, name), buf);
+      await storeUpload(name, buf, type);
       removeUpload(db.content.images[kind]);
       db.content.images[kind] = "/uploads/" + name;
       db.contentUpdatedAt = new Date().toISOString();
@@ -437,7 +465,7 @@ async function serveStatic(req, res, pathname) {
   }
 
   if (pathname.startsWith("/uploads/")) {
-    const file = path.join(UPLOADS_DIR, path.basename(pathname));
+    const file = await fetchUpload(path.basename(pathname));
     return serveFile(req, res, file, "public, max-age=86400").catch(() => send(res, 404, "Not found"));
   }
   const rel = path.normalize(decodeURIComponent(pathname)).replace(/^(\.\.[/\\])+/, "");

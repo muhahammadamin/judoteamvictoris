@@ -254,7 +254,8 @@ async function submit() {
       <div class="container hero-inner">
         <div class="hero-text">
           <p v-if="content.texts.heroEyebrow" class="kicker hero-in" style="--d: 100ms"><span class="dot"></span>{{ content.texts.heroEyebrow }} · 柔道</p>
-          <h1 class="hero-title" aria-label="Team Victoris">
+          <h1 class="hero-title">
+            <span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">Дзюдо — клуб TEAM VICTORIS</span>
             <span class="word" aria-hidden="true"><span v-for="(ch, i) in letters('Team')" :key="'a' + i" class="ch" :style="{ '--i': i }">{{ ch }}</span></span>
             <span class="word accent" aria-hidden="true"><span v-for="(ch, i) in letters('Victoris')" :key="'b' + i" class="ch" :style="{ '--i': i + 4 }">{{ ch }}</span></span>
           </h1>

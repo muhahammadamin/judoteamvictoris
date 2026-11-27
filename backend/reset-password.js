@@ -8,6 +8,12 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { hashPassword } from "./auth.js";
 
+if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_KEY) {
+  console.error("Подключено хранилище Supabase: база лежит в облаке, этот скрипт её не меняет.
+Задайте переменную RESET_ADMIN_PASSWORD=новыйпароль (на Render: Environment) и перезапустите сервер, затем удалите переменную.");
+  process.exit(1);
+}
+
 const dataDir = process.env.DATA_DIR || path.resolve("data");
 const file = path.join(dataDir, "db.json");
 const port = Number(process.env.PORT) || 3000;
