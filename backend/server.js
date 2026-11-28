@@ -494,3 +494,14 @@ http.createServer(async (req, res) => {
     send(res, 500, { ok: false, error: "Внутренняя ошибка" });
   }
 }).listen(PORT, () => console.log(`TEAM VICTORIS: http://localhost:${PORT}`));
+
+/* ---------- Не засыпать на Render Free ----------
+   Render усыпляет сервис после 15 мин без входящих запросов. Пингуем себя
+   через внешний адрес (идёт через прокси Render и считается трафиком). */
+const KEEP_AWAKE_URL = process.env.KEEP_AWAKE_URL || process.env.RENDER_EXTERNAL_URL;
+if (KEEP_AWAKE_URL) {
+  const ping = () => fetch(new URL("/api/health", KEEP_AWAKE_URL), { signal: AbortSignal.timeout(30000) })
+    .catch((e) => console.warn("keep-awake ping failed:", e.message));
+  setInterval(ping, 5 * 60 * 1000).unref();
+  console.log(`keep-awake: ${KEEP_AWAKE_URL} каждые 5 мин`);
+}
