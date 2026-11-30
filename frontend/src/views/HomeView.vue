@@ -105,16 +105,14 @@ const bioParts = computed(() => (content.trainer.bio || "").split(/\n\s*\n/).map
 const BELT_NAMES = { white: "Белый пояс", yellow: "Жёлтый пояс", orange: "Оранжевый пояс", green: "Зелёный пояс", blue: "Синий пояс", brown: "Коричневый пояс", black: "Чёрный пояс" };
 const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 const isDraft = (m) => m.name === "Имя Фамилия";
-const navLinks = computed(() => [
-  ["about", "О клубе"], ["coach", "Тренер"], ...(content.team.length ? [["team", "Команда"]] : []),
-  ["benefits", "Тренировки"], ["schedule", "Расписание"], ["location", "Где мы"],
-  ...(content.faq.length ? [["faq", "Вопросы"]] : []), ["contacts", "Контакты"],
-]);
+const SECTION_NAMES = { coach: "Тренер", team: "Команда", schedule: "Расписание", about: "О клубе", benefits: "Тренировки", location: "Где мы", faq: "Вопросы", contacts: "Контакты" };
+/* Порядок разделов на странице (скрытые разделы выпадают) */
+const sectionOrder = computed(() => ["coach", ...(content.team.length ? ["team"] : []), "schedule", "about", "benefits", "location", ...(content.faq.length ? ["faq"] : []), "signup", "contacts"]);
+const navLinks = computed(() => sectionOrder.value.filter((id) => id !== "signup").map((id) => [id, SECTION_NAMES[id]]));
 /* Номера разделов идут подряд, даже если какой-то раздел скрыт */
-const secNo = (id) => {
-  const order = ["about", "coach", ...(content.team.length ? ["team"] : []), "benefits", "schedule", "location", ...(content.faq.length ? ["faq"] : []), "signup", "contacts"];
-  return String(order.indexOf(id) + 1).padStart(2, "0");
-};
+const secNo = (id) => String(sectionOrder.value.indexOf(id) + 1).padStart(2, "0");
+/* Фон разделов чередуется (у «Записи» свой фон) */
+const isTone = (id) => sectionOrder.value.filter((x) => x !== "signup").indexOf(id) % 2 === 1;
 watch(() => [content.team.length, content.faq.length], () => nextTick(watchSections));
 
 /* ---------- Форма ---------- */
@@ -287,7 +285,7 @@ async function submit() {
           <div v-if="content.contacts.phone" class="hero-in" style="--d: 1500ms"><dt>Телефон</dt><dd><a :href="phoneHref">{{ content.contacts.phone }}</a></dd></div>
         </dl>
       </div>
-      <a href="#about" class="scroll-hint" aria-label="Прокрутить вниз"><span></span></a>
+      <a href="#coach" class="scroll-hint" aria-label="Прокрутить вниз"><span></span></a>
     </section>
 
     <!-- Бегущая строка -->
@@ -304,31 +302,8 @@ async function submit() {
       </div>
     </div>
 
-    <!-- ABOUT -->
-    <section class="section" id="about">
-      <div class="container">
-        <header class="sec-head">
-          <p class="sec-kicker" v-reveal><i>{{ secNo("about") }}</i> О клубе</p>
-          <h2 class="section-title" v-reveal="'clip'">{{ content.texts.aboutTitle }}</h2>
-        </header>
-        <div class="about-grid">
-          <p v-if="content.texts.aboutLead" class="lead" v-reveal="'left'">{{ content.texts.aboutLead }}</p>
-          <p v-if="content.texts.aboutText" class="about-text" v-reveal="'right'">{{ content.texts.aboutText }}</p>
-        </div>
-        <ul v-if="content.texts.values.length" class="cards cards-3">
-          <li v-for="(v, i) in content.texts.values" :key="i" v-reveal v-spot class="card value-card" :style="{ '--d': (i % 3) * 110 + 'ms' }">
-            <span class="card-no">{{ pad(i) }}</span>
-            <h3>{{ v.title }}</h3>
-            <p>{{ v.text }}</p>
-          </li>
-        </ul>
-      </div>
-    </section>
-
-    <div class="belt-line" aria-hidden="true"></div>
-
     <!-- COACH -->
-    <section class="section tone" id="coach">
+    <section class="section" :class="{ tone: isTone('coach') }" id="coach">
       <div class="container">
         <header class="sec-head">
           <p class="sec-kicker" v-reveal><i>{{ secNo("coach") }}</i> Тренер</p>
@@ -391,7 +366,7 @@ async function submit() {
     </section>
 
     <!-- TEAM -->
-    <section v-if="content.team.length" class="section" id="team">
+    <section v-if="content.team.length" class="section" :class="{ tone: isTone('team') }" id="team">
       <div class="container">
         <header class="sec-head">
           <p class="sec-kicker" v-reveal><i>{{ secNo("team") }}</i> Команда</p>
@@ -417,25 +392,8 @@ async function submit() {
       </div>
     </section>
 
-    <!-- BENEFITS -->
-    <section class="section" :class="{ tone: content.team.length }" id="benefits">
-      <div class="container">
-        <header class="sec-head">
-          <p class="sec-kicker" v-reveal><i>{{ secNo("benefits") }}</i> Тренировки</p>
-          <h2 class="section-title" v-reveal="'clip'">{{ content.texts.benefitsTitle }}</h2>
-        </header>
-        <ol class="cards cards-3">
-          <li v-for="(b, i) in content.texts.benefits" :key="i" v-reveal v-spot class="card benefit-card" :style="{ '--d': (i % 3) * 110 + 'ms' }">
-            <span class="big-no" aria-hidden="true">{{ pad(i) }}</span>
-            <h3>{{ b.title }}</h3>
-            <p>{{ b.text }}</p>
-          </li>
-        </ol>
-      </div>
-    </section>
-
     <!-- SCHEDULE -->
-    <section class="section" :class="{ tone: !content.team.length }" id="schedule">
+    <section class="section" :class="{ tone: isTone('schedule') }" id="schedule">
       <div class="container">
         <header class="sec-head">
           <p class="sec-kicker" v-reveal><i>{{ secNo("schedule") }}</i> Расписание</p>
@@ -455,8 +413,48 @@ async function submit() {
       </div>
     </section>
 
+    <div class="belt-line" aria-hidden="true"></div>
+
+    <!-- ABOUT -->
+    <section class="section" :class="{ tone: isTone('about') }" id="about">
+      <div class="container">
+        <header class="sec-head">
+          <p class="sec-kicker" v-reveal><i>{{ secNo("about") }}</i> О клубе</p>
+          <h2 class="section-title" v-reveal="'clip'">{{ content.texts.aboutTitle }}</h2>
+        </header>
+        <div class="about-grid">
+          <p v-if="content.texts.aboutLead" class="lead" v-reveal="'left'">{{ content.texts.aboutLead }}</p>
+          <p v-if="content.texts.aboutText" class="about-text" v-reveal="'right'">{{ content.texts.aboutText }}</p>
+        </div>
+        <ul v-if="content.texts.values.length" class="cards cards-3">
+          <li v-for="(v, i) in content.texts.values" :key="i" v-reveal v-spot class="card value-card" :style="{ '--d': (i % 3) * 110 + 'ms' }">
+            <span class="card-no">{{ pad(i) }}</span>
+            <h3>{{ v.title }}</h3>
+            <p>{{ v.text }}</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- BENEFITS -->
+    <section class="section" :class="{ tone: isTone('benefits') }" id="benefits">
+      <div class="container">
+        <header class="sec-head">
+          <p class="sec-kicker" v-reveal><i>{{ secNo("benefits") }}</i> Тренировки</p>
+          <h2 class="section-title" v-reveal="'clip'">{{ content.texts.benefitsTitle }}</h2>
+        </header>
+        <ol class="cards cards-3">
+          <li v-for="(b, i) in content.texts.benefits" :key="i" v-reveal v-spot class="card benefit-card" :style="{ '--d': (i % 3) * 110 + 'ms' }">
+            <span class="big-no" aria-hidden="true">{{ pad(i) }}</span>
+            <h3>{{ b.title }}</h3>
+            <p>{{ b.text }}</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
     <!-- LOCATION -->
-    <section class="section" :class="{ tone: content.team.length }" id="location">
+    <section class="section" :class="{ tone: isTone('location') }" id="location">
       <div class="container">
         <header class="sec-head">
           <p class="sec-kicker" v-reveal><i>{{ secNo("location") }}</i> Где мы</p>
@@ -472,7 +470,7 @@ async function submit() {
     </section>
 
     <!-- FAQ -->
-    <section v-if="content.faq.length" class="section" :class="{ tone: !content.team.length }" id="faq">
+    <section v-if="content.faq.length" class="section" :class="{ tone: isTone('faq') }" id="faq">
       <div class="container narrow">
         <header class="sec-head">
           <p class="sec-kicker" v-reveal><i>{{ secNo("faq") }}</i> Вопросы</p>
@@ -547,7 +545,7 @@ async function submit() {
     </section>
 
     <!-- CONTACTS -->
-    <section class="section tone" id="contacts">
+    <section class="section" :class="{ tone: isTone('contacts') }" id="contacts">
       <div class="container">
         <header class="sec-head">
           <p class="sec-kicker" v-reveal><i>{{ secNo("contacts") }}</i> Контакты</p>
