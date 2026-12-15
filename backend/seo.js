@@ -2,15 +2,15 @@
 // формируются на сервере из данных админки — поисковики и соцсети видят всё без JavaScript.
 
 import { BACKGROUNDS } from "./theme.js";
+import { env } from "./state.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const clip = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
 
-export function siteUrl(req, seo) {
-  const fixed = (seo?.siteUrl || process.env.SITE_URL || "").trim().replace(/\/+$/, "");
-  if (fixed) return fixed;
-  const proto = req.headers["x-forwarded-proto"]?.split(",")[0] || "http";
-  return `${proto}://${req.headers.host || "localhost"}`;
+// origin — адрес, по которому пришёл запрос (например, https://teamvictoris.uz), если адрес сайта не задан явно.
+export function siteUrl(origin, seo) {
+  const fixed = (seo?.siteUrl || env.SITE_URL || "").trim().replace(/\/+$/, "");
+  return fixed || origin;
 }
 
 const absolute = (base, u) => (!u ? "" : /^https?:\/\//i.test(u) ? u : base + u);

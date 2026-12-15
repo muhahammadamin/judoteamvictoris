@@ -1,6 +1,6 @@
 // Валидация и очистка входящих данных.
 import crypto from "node:crypto";
-import { defaultTexts, BELTS } from "./store.js";
+import { defaultTexts, BELTS } from "./defaults.js";
 import { normalizeUzPhone } from "./phone.js";
 import { BACKGROUNDS, DEFAULT_THEME, isHex, themeProblem, lighten } from "./theme.js";
 

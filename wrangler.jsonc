@@ -1,0 +1,26 @@
+// Cloudflare Workers: сайт TEAM VICTORIS. Деплой: npm run deploy (сначала npm run build).
+// Секреты задаются командой `npx wrangler secret put ИМЯ`: SUPABASE_URL, SUPABASE_SERVICE_KEY,
+// при необходимости RESET_ADMIN_PASSWORD / ADMIN_PASSWORD, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "team-victoris",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "frontend/dist",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none",
+    "not_found_handling": "none"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "SITE", "class_name": "Site" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Site"] }],
+  "vars": {
+    "SUPABASE_BUCKET": "team-victoris",
+    "TIMEZONE": "Asia/Tashkent"
+  },
+  "observability": { "enabled": true }
+}

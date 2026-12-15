@@ -108,6 +108,22 @@ docker run -d -p 3000:3000 -v tv-data:/data -e ADMIN_PASSWORD=мойпароль
 
 Том `/data` обязателен. Поставьте перед сервером HTTPS (Caddy, nginx или встроенный HTTPS хостинга).
 
+### Cloudflare Workers бесплатно (основной хостинг с декабря 2026)
+
+Сайт не засыпает и не тратит «часы», как на Render Free. Файлы сборки раздаёт Cloudflare, а API, страницы и база работают
+в одном Durable Object (`worker/index.js`, настройки — `wrangler.jsonc`). Логика сайта общая с Node-версией (`backend/app.js`).
+
+1. `npm install && npm run install:all`, затем `npx wrangler login`.
+2. Секреты (вводятся в консоли, в репозиторий не попадают):
+   `npx wrangler secret put SUPABASE_URL` и `npx wrangler secret put SUPABASE_SERVICE_KEY`.
+3. `npm run deploy`. При первом запуске база (тексты, заявки, настройки, пароль) переносится из Supabase,
+   дальше хранится в Cloudflare и после каждого изменения копируется обратно в Supabase (`db.json`). Фото остаются в Supabase.
+4. Домен: Cloudflare → Workers → team-victoris → Settings → Domains → Add custom domain.
+5. Telegram-бот подключается сам (webhook) при первом заходе на сайт по https. **Не запускайте одновременно сервер на Render:**
+   он переключит бота обратно на опрос и будет писать в ту же базу.
+
+Сброс пароля: `npx wrangler secret put RESET_ADMIN_PASSWORD`, открыть сайт, войти, затем `npx wrangler secret delete RESET_ADMIN_PASSWORD`.
+
 ### Render бесплатно (без постоянного диска) + Supabase
 
 На бесплатном Render диск временный: при каждом засыпании и деплое он стирается, и правки из админки пропадают. Поэтому данные (тексты, настройки, заявки, фото) хранятся в бесплатном Supabase Storage:

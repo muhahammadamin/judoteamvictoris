@@ -1,17 +1,16 @@
 // Telegram: настройки хранятся в админке (токен и chat id), переменные окружения — запасной вариант.
 // Поддерживает несколько получателей, диагностику, поиск chat id и автоповтор неотправленных заявок.
-import { getDb, save } from "./store.js";
+import { getDb, save, env } from "./state.js";
 
-const db = getDb();
-const TZ = process.env.TIMEZONE || "Asia/Tashkent";
+const TZ = () => env.TIMEZONE || "Asia/Tashkent";
 const MAX_ATTEMPTS = 10;
 
 export function tgConfig() {
-  const s = db.settings.telegram;
-  const token = (s.token || process.env.TELEGRAM_BOT_TOKEN || "").trim();
-  const envIds = (process.env.TELEGRAM_CHAT_ID || "").split(/[\s,;]+/).filter(Boolean);
+  const s = getDb().settings.telegram;
+  const token = (s.token || env.TELEGRAM_BOT_TOKEN || "").trim();
+  const envIds = (env.TELEGRAM_CHAT_ID || "").split(/[\s,;]+/).filter(Boolean);
   const chatIds = s.chatIds.length ? s.chatIds : envIds;
-  const apiBase = (s.apiBase || process.env.TELEGRAM_API_URL || "https://api.telegram.org").replace(/\/+$/, "");
+  const apiBase = (s.apiBase || env.TELEGRAM_API_URL || "https://api.telegram.org").replace(/\/+$/, "");
   return {
     token, chatIds, apiBase,
     enabled: s.enabled !== false,
@@ -93,7 +92,7 @@ export async function sendTelegram(text, markup) {
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 
 export function formatApplication(a) {
-  const when = new Date(a.createdAt).toLocaleString("ru-RU", { timeZone: TZ, dateStyle: "medium", timeStyle: "short" });
+  const when = new Date(a.createdAt).toLocaleString("ru-RU", { timeZone: TZ(), dateStyle: "medium", timeStyle: "short" });
   return `🥋 <b>Новая заявка — TEAM VICTORIS</b>\n\n<b>Имя:</b> ${esc(a.name)}\n<b>Возраст:</b> ${a.age}\n${a.group ? `<b>Группа:</b> ${esc(a.group)}\n` : ""}<b>Телефон:</b> ${esc(a.phone)}\n<b>Сообщение:</b> ${esc(a.message) || "—"}\n\n🕒 ${when}`;
 }
 
@@ -115,17 +114,20 @@ export async function notifyApplication(a) {
 }
 
 export const failedApplications = () =>
-  db.applications.filter((a) => !a.telegramSent && a.status === "new");
+  getDb().applications.filter((a) => !a.telegramSent && a.status === "new");
 
 // Автоповтор: каждые 5 минут пробуем доставить заявки, которые не ушли (до 10 попыток).
+// Возвращает число заявок, которые всё ещё ждут повторной отправки.
+export async function retryFailed() {
+  const cfg = tgConfig();
+  if (!cfg.configured || !cfg.enabled) return 0;
+  const pending = () => failedApplications().filter((x) => (x.telegramAttempts || 0) < MAX_ATTEMPTS);
+  for (const a of pending().slice(0, 20)) await notifyApplication(a);
+  return pending().length;
+}
+
 export function startRetryLoop() {
-  const tick = async () => {
-    const cfg = tgConfig();
-    if (!cfg.configured || !cfg.enabled) return;
-    for (const a of failedApplications().filter((x) => (x.telegramAttempts || 0) < MAX_ATTEMPTS).slice(0, 20)) {
-      await notifyApplication(a);
-    }
-  };
+  const tick = () => retryFailed().catch((e) => console.error("[telegram]", e.message));
   setTimeout(tick, 15_000).unref();
   setInterval(tick, 5 * 60_000).unref();
 }
@@ -149,7 +151,7 @@ const isAllowed = (cfg, chatId) => cfg.chatIds.includes(String(chatId));
 const short = (a) => `• ${esc(a.name)}, ${a.age} · ${esc(a.phone)}${a.group ? " · " + esc(a.group) : ""}`;
 
 function statsText() {
-  const apps = db.applications, now = Date.now(), day = 864e5;
+  const apps = getDb().applications, now = Date.now(), day = 864e5;
   const n = (f) => apps.filter(f).length;
   return `📊 <b>Заявки</b>\nНовые: <b>${n((a) => a.status === "new")}</b>\nОбработанные: ${n((a) => a.status === "processed")}\nВ архиве: ${n((a) => a.status === "archived")}\n\nЗа сутки: ${n((a) => now - Date.parse(a.createdAt) < day)}\nЗа неделю: ${n((a) => now - Date.parse(a.createdAt) < 7 * day)}\nВсего: ${apps.length}`;
 }
@@ -174,7 +176,7 @@ async function handleMessage(msg, cfg) {
   }
   if (cmd === "/stats") return reply(statsText());
   if (cmd === "/new") {
-    const list = db.applications.filter((a) => a.status === "new");
+    const list = getDb().applications.filter((a) => a.status === "new");
     if (!list.length) return reply("Новых заявок нет 👌");
     await reply(`🆕 Новых заявок: <b>${list.length}</b>` + (list.length > 10 ? " (показаны 10 последних)" : ""));
     for (const a of list.slice(0, 10).reverse()) await call("sendMessage", { chat_id: chat.id, text: formatApplication(a), parse_mode: "HTML", reply_markup: appKeyboard(a) }, cfg);
@@ -188,7 +190,7 @@ async function handleCallback(q, cfg) {
   const answer = (text, alert = false) => call("answerCallbackQuery", { callback_query_id: q.id, text, show_alert: alert }, cfg);
   if (!chatId || !isAllowed(cfg, chatId)) return answer("Нет доступа", true);
   const [act, id] = String(q.data || "").split(":");
-  const a = db.applications.find((x) => x.id === id);
+  const a = getDb().applications.find((x) => x.id === id);
   if (!a) return answer("Заявка не найдена (возможно, удалена)", true);
   const status = act === "p" ? "processed" : act === "a" ? "archived" : null;
   if (!status) return answer("Неизвестное действие");
@@ -206,12 +208,27 @@ async function handleCallback(q, cfg) {
 async function handleReturn(q, cfg) { /* «Вернуть в новые» */
   const chatId = q.message?.chat?.id;
   if (!chatId || !isAllowed(cfg, chatId)) return call("answerCallbackQuery", { callback_query_id: q.id, text: "Нет доступа", show_alert: true }, cfg);
-  const a = db.applications.find((x) => x.id === String(q.data).slice(2));
+  const a = getDb().applications.find((x) => x.id === String(q.data).slice(2));
   if (!a) return call("answerCallbackQuery", { callback_query_id: q.id, text: "Заявка не найдена", show_alert: true }, cfg);
   a.status = "new"; await save();
   await call("answerCallbackQuery", { callback_query_id: q.id, text: "Возвращена в новые" }, cfg);
   await call("editMessageText", { chat_id: chatId, message_id: q.message.message_id, parse_mode: "HTML", disable_web_page_preview: true, text: formatApplication(a), reply_markup: appKeyboard(a) }, cfg);
 }
+
+// Одно обновление от Telegram (из long polling в Node или из webhook в Cloudflare).
+export async function handleUpdate(u, cfg = tgConfig()) {
+  try {
+    if (u.message) await handleMessage(u.message, cfg);
+    else if (u.callback_query) await (String(u.callback_query.data).startsWith("n:") ? handleReturn : handleCallback)(u.callback_query, cfg);
+    bot.handled++;
+  } catch (e) { console.error("[bot] ошибка обработки:", e.message); }
+}
+
+export const BOT_COMMANDS = [
+  { command: "new", description: "Новые заявки" }, { command: "stats", description: "Статистика" },
+  { command: "id", description: "Номер этого чата" }, { command: "help", description: "Помощь" },
+];
+export { call as tgCall };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms).unref?.());
 
@@ -219,19 +236,16 @@ export function startBot() {
   (async function loop() {
     for (;;) {
       const cfg = tgConfig();
-      if (!cfg.token || !cfg.enabled || db.settings.telegram.bot === false) { bot.running = false; await sleep(10_000); continue; }
+      if (!cfg.token || !cfg.enabled || getDb().settings.telegram.bot === false) { bot.running = false; await sleep(10_000); continue; }
       try {
         if (commandsFor !== cfg.token) {
           const me = await getMe();
           if (!me.ok) throw new Error(me.error);
           bot.username = me.result.username;
-          await call("setMyCommands", { commands: [
-            { command: "new", description: "Новые заявки" }, { command: "stats", description: "Статистика" },
-            { command: "id", description: "Номер этого чата" }, { command: "help", description: "Помощь" },
-          ] }, cfg);
+          await call("setMyCommands", { commands: BOT_COMMANDS }, cfg);
           commandsFor = cfg.token; offset = 0;
         }
-        const r = await call("getUpdates", { offset, timeout: Number(process.env.BOT_POLL_SECONDS || 25), allowed_updates: ["message", "callback_query"] }, cfg, (Number(process.env.BOT_POLL_SECONDS || 25) + 15) * 1000);
+        const r = await call("getUpdates", { offset, timeout: Number(env.BOT_POLL_SECONDS || 25), allowed_updates: ["message", "callback_query"] }, cfg, (Number(env.BOT_POLL_SECONDS || 25) + 15) * 1000);
         if (!r.ok) {
           if (/webhook/i.test(r.raw || "")) { await call("deleteWebhook", {}, cfg); continue; }
           throw new Error(r.error);
@@ -239,11 +253,7 @@ export function startBot() {
         bot.running = true; bot.lastError = "";
         for (const u of r.result) {
           offset = u.update_id + 1;
-          try {
-            if (u.message) await handleMessage(u.message, cfg);
-            else if (u.callback_query) await (String(u.callback_query.data).startsWith("n:") ? handleReturn : handleCallback)(u.callback_query, cfg);
-            bot.handled++;
-          } catch (e) { console.error("[bot] ошибка обработки:", e.message); }
+          await handleUpdate(u, cfg);
         }
       } catch (e) {
         if (bot.lastError !== e.message) console.error("[bot] не работает:", e.message);
