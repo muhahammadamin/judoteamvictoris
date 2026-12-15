@@ -10,7 +10,7 @@
     { "pattern": "teamvictoris.uz", "custom_domain": true },
     { "pattern": "www.teamvictoris.uz", "custom_domain": true }
   ],
-  "workers_dev": false,
+  "workers_dev": true,
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": "frontend/dist",
