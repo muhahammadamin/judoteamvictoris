@@ -6,6 +6,11 @@
   "name": "team-victoris",
   "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
+  "routes": [
+    { "pattern": "teamvictoris.uz", "custom_domain": true },
+    { "pattern": "www.teamvictoris.uz", "custom_domain": true }
+  ],
+  "workers_dev": false,
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
     "directory": "frontend/dist",
@@ -20,6 +25,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Site"] }],
   "vars": {
     "SUPABASE_BUCKET": "team-victoris",
+    "REQUIRE_SUPABASE": "1",
     "TIMEZONE": "Asia/Tashkent"
   },
   "observability": { "enabled": true }

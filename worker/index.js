@@ -38,6 +38,8 @@ export class Site extends DurableObject {
   }
 
   async load() {
+    // Продакшен без ключей Supabase: не создаём пустую базу (иначе данные из Supabase потом не перенесутся).
+    if (this.env.REQUIRE_SUPABASE === "1" && !this.cloud.enabled) { this.notReady = true; return; }
     let data = await this.readStored();
     let fromCloud = false;
     if (!data && this.cloud.enabled) {
@@ -169,6 +171,10 @@ export class Site extends DurableObject {
   /* ---------- Запросы ---------- */
   async fetch(request) {
     const url = new URL(request.url);
+    if (this.notReady) {
+      return new Response("<!doctype html><meta charset=utf-8><title>TEAM VICTORIS</title><p style=\"font:18px sans-serif;text-align:center;margin-top:20vh\">Сайт обновляется, загляните через несколько минут.</p>",
+        { status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Retry-After": "300", "Cache-Control": "no-store" } });
+    }
     // Первый запрос с настоящего адреса сайта подключает бота (адрес нужен Telegram для webhook).
     this.ctx.waitUntil(this.syncWebhook(url.origin).catch((e) => console.error("[bot]", e.message)));
     return handle(request, {
