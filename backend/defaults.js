@@ -77,9 +77,10 @@ export const defaults = () => ({
     // Допустимый возраст при записи (общий). Для каждой группы можно задать свой диапазон в расписании.
     signup: { ageMin: 4, ageMax: 18 },
     announcement: { enabled: false, text: "", link: "" },
+    hero: { spinner: false, kimono: true },
     location: { address: "" },
     contacts: { instagram: "https://www.instagram.com/", telegram: "", phone: "" },
-    images: { hero: "", coach: "" },
+    images: { hero: "", heroBg: "", coach: "" },
     theme: { ...DEFAULT_THEME },
   },
   settings: {

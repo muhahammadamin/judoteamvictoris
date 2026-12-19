@@ -13,9 +13,10 @@ const content = reactive({
   schedule: [],
   signup: { ageMin: 4, ageMax: 18 },
   announcement: { enabled: false, text: "", link: "" },
+  hero: { spinner: false, kimono: true },
   location: { address: "" },
   contacts: { instagram: "", telegram: "", phone: "" },
-  images: { hero: "", coach: "" },
+  images: { hero: "", heroBg: "", coach: "" },
 });
 
 const scrolled = ref(false);
@@ -85,6 +86,8 @@ onBeforeUnmount(() => {
   document.body.style.overflow = "";
 });
 
+const showKimono = computed(() => content.hero?.kimono !== false);
+const showSpinner = computed(() => Boolean(content.hero?.spinner));
 const heroStyle = computed(() => (content.images.hero ? { "--hero-image": `url("${content.images.hero}")` } : {}));
 const mapSrc = computed(() =>
   content.location.address
@@ -243,15 +246,22 @@ async function submit() {
 
   <main id="main">
     <!-- HERO -->
-    <section ref="hero" class="hero" id="top" :class="{ 'has-photo': content.images.hero }">
+    <section ref="hero" class="hero" id="top" :class="{ 'has-photo': content.images.hero, 'has-bg': content.images.heroBg }">
       <div class="hero-bg" aria-hidden="true">
+        <span v-if="content.images.heroBg" class="hero-bg-photo" :style="{ backgroundImage: `url(${content.images.heroBg})` }"></span>
         <span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span>
-        <span class="hero-kanji">柔道</span>
+        <svg v-if="showKimono" class="hero-judo" viewBox="0 0 200 200">
+            <path class="gi-body" d="M72 36 L40 46 L12 98 L36 112 L56 80 L56 170 L144 170 L144 80 L164 112 L188 98 L160 46 L128 36 L100 72 Z"/>
+            <path class="gi-line" d="M72 36 L118 124 M128 36 L100 72 M100 72 L100 116 M56 80 L58 112 M144 80 L142 112"/>
+            <path class="gi-belt" d="M56 116 L144 116 L144 130 L56 130 Z"/>
+            <path class="gi-belt" d="M91 112 L109 112 L109 134 L91 134 Z"/>
+            <path class="gi-belt-end" d="M95 134 L80 170 M105 134 L122 170"/>
+        </svg>
         <span class="hero-grid-lines"></span>
       </div>
       <div class="container hero-inner">
         <div class="hero-text">
-          <p v-if="content.texts.heroEyebrow" class="kicker hero-in" style="--d: 100ms"><span class="dot"></span>{{ content.texts.heroEyebrow }} · 柔道</p>
+          <p v-if="content.texts.heroEyebrow" class="kicker hero-in" style="--d: 100ms"><span class="dot"></span>{{ content.texts.heroEyebrow }}</p>
           <h1 class="hero-title">
             <span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">Дзюдо — клуб TEAM VICTORIS</span>
             <span class="word" aria-hidden="true"><span v-for="(ch, i) in letters('Team')" :key="'a' + i" class="ch" :style="{ '--i': i }">{{ ch }}</span></span>
@@ -263,17 +273,23 @@ async function submit() {
             <a href="#schedule" class="btn btn-line btn-lg">Расписание</a>
           </div>
         </div>
-        <div class="hero-visual hero-in" style="--d: 500ms">
+        <div v-if="content.images.hero || showKimono || showSpinner" class="hero-visual hero-in" style="--d: 500ms">
           <figure v-if="content.images.hero" class="hero-photo">
             <img :src="content.images.hero" alt="Тренировка в клубе дзюдо TEAM VICTORIS" fetchpriority="high">
           </figure>
           <div v-else class="hero-emblem" aria-hidden="true">
-            <span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span>
-            <span class="emblem-core">柔</span>
+            <template v-if="showSpinner"><span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span></template>
+            <svg v-if="showKimono" class="emblem-core" viewBox="0 0 200 200">
+              <path class="gi-body" d="M72 36 L40 46 L12 98 L36 112 L56 80 L56 170 L144 170 L144 80 L164 112 L188 98 L160 46 L128 36 L100 72 Z"/>
+            <path class="gi-line" d="M72 36 L118 124 M128 36 L100 72 M100 72 L100 116 M56 80 L58 112 M144 80 L142 112"/>
+            <path class="gi-belt" d="M56 116 L144 116 L144 130 L56 130 Z"/>
+            <path class="gi-belt" d="M91 112 L109 112 L109 134 L91 134 Z"/>
+            <path class="gi-belt-end" d="M95 134 L80 170 M105 134 L122 170"/>
+            </svg>
           </div>
-          <svg class="hero-badge" viewBox="0 0 200 200" aria-hidden="true">
+          <svg v-if="showSpinner" class="hero-badge" viewBox="0 0 200 200" aria-hidden="true">
             <defs><path id="circ" d="M100,100 m-78,0 a78,78 0 1,1 156,0 a78,78 0 1,1 -156,0" /></defs>
-            <text><textPath href="#circ" textLength="486" lengthAdjust="spacing">TEAM VICTORIS • JUDO CLUB • 柔道 •</textPath></text>
+            <text><textPath href="#circ" textLength="486" lengthAdjust="spacing">TEAM VICTORIS • JUDO CLUB • DOJO •</textPath></text>
           </svg>
         </div>
       </div>
@@ -297,7 +313,7 @@ async function submit() {
       </div>
       <div class="marquee-track reverse">
         <template v-for="n in 2" :key="n">
-          <span v-for="(w, i) in marquee" :key="n + '-' + i" class="mq-item outline">{{ w }}<i>柔</i></span>
+          <span v-for="(w, i) in marquee" :key="n + '-' + i" class="mq-item outline">{{ w }}<i>◆</i></span>
         </template>
       </div>
     </div>
@@ -572,7 +588,7 @@ async function submit() {
     <div class="footer-giant" aria-hidden="true"><span>VICTORIS</span><span>VICTORIS</span></div>
     <div class="container footer-inner">
       <span class="logo-text">Team <b>Victoris</b></span>
-      <span>© {{ year }} TEAM VICTORIS · 柔道</span>
+      <span>© {{ year }} TEAM VICTORIS · JUDO CLUB</span>
       <a href="#top" class="to-top">Наверх ↑</a>
     </div>
   </footer>

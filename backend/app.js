@@ -352,7 +352,7 @@ async function api(req, url, platform) {
         return send(200, db.content.team);
       }
     }
-    if (!["hero", "coach"].includes(kind)) return send(400, { error: "Неверный тип" });
+    if (!["hero", "heroBg", "coach"].includes(kind)) return send(400, { error: "Неверный тип" });
     if (m === "POST") {
       const photo = await receive(kind);
       removeUpload(db.content.images[kind]);

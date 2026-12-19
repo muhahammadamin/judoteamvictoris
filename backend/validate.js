@@ -122,6 +122,7 @@ export function sanitizeContent(input, current) {
     faq: arr(i.faq, 20).map((f) => ({ q: str(f?.q, 200), a: str(f?.a, 1500) })).filter((f) => f.q && f.a),
     schedule: sanitizeSchedule(i.schedule),
     signup: sanitizeSignup(i.signup, current.signup),
+    hero: { spinner: Boolean(i.hero?.spinner), kimono: i.hero?.kimono !== false },
     announcement: { enabled: Boolean(i.announcement?.enabled), text: str(i.announcement?.text, 200), link: safeUrl(i.announcement?.link) },
     location: { address: str(i.location?.address, 250) },
     contacts: {

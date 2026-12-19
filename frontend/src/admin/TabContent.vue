@@ -40,6 +40,13 @@ const removeAch = (i) => c.value.trainer.achievements.splice(i, 1);
     <div class="f" style="margin-top:22px">Цифры <em>(анимированные счётчики: «15+» — «лет на татами»)</em></div>
     <PairList :items="c.trainer.stats" k-a="value" k-b="label" ph-a="Число, напр. 15+" ph-b="Подпись, напр. лет в дзюдо" :max-a="12" :max-b="60" :max="6" add-label="+ Добавить цифру" />
 
+    <h2>Первый экран</h2>
+    <div class="age-box">
+      <label class="check"><input v-model="c.hero.kimono" type="checkbox"> Показывать кимоно (справа и большой контур на фоне)</label>
+      <label class="check"><input v-model="c.hero.spinner" type="checkbox"> Показывать крутящиеся кольца и круглую надпись вокруг кимоно</label>
+      <p class="hint">Если загружен свой фон первого экрана, кимоно можно выключить, чтобы оно не закрывало фото. Фон загружается во вкладке «Фотографии».</p>
+    </div>
+
     <h2>Объявление на сайте</h2>
     <div class="age-box">
       <label class="check"><input v-model="c.announcement.enabled" type="checkbox"> Показывать полоску объявления над шапкой сайта</label>
